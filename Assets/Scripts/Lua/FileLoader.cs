@@ -11,7 +11,7 @@ public static class FileLoader {
     public static string StorageRootPath {
         get {
 #if UNITY_ANDROID && !UNITY_EDITOR
-            return "/storage/emulated/0/CYF";
+            return "/storage/emulated/0/Download/CYF";
 #else
             return Application.persistentDataPath;
 #endif
