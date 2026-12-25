@@ -8,8 +8,18 @@ using UnityEngine.SceneManagement;
 /// Static utility class to take care of various file loading features in Unitale.
 /// </summary>
 public static class FileLoader {
+    public static string StorageRootPath {
+        get {
+#if UNITY_ANDROID && !UNITY_EDITOR
+            return "/storage/emulated/0/CYF";
+#else
+            return Application.persistentDataPath;
+#endif
+        }
+    }
+
     public static void calcDataRoot() {
-        DirectoryInfo rootInfo = new DirectoryInfo(Application.persistentDataPath);
+        DirectoryInfo rootInfo = new DirectoryInfo(StorageRootPath);
         
         // Mac compatibility
         if (Application.platform == RuntimePlatform.OSXPlayer)
@@ -57,7 +67,7 @@ public static class FileLoader {
     /// Get the full path to the main directory of the currently selected mod.
     /// </summary>
     public static string ModDataPath {
-        get { return Path.Combine(Application.persistentDataPath, "Mods/" + StaticInits.MODFOLDER); }
+        get { return Path.Combine(StorageRootPath, "Mods", StaticInits.MODFOLDER); }
     }
 
     /// <summary>

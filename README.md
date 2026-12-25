@@ -43,13 +43,25 @@ Steps :
 
 - Download the "Default" and "Mods" folders
 
-- now go to:  "internal storage/Android/Data/com.TiredTeam.CYFAndroid/files"
+- now go to the root of internal storage and create a "CYF" folder
 
-- Copy folders "Default" and "Mods" inside
+- Copy folders "Default" and "Mods" inside "internal storage/CYF"
 
 - Open the game
 
 - Enjoy!
+
+## Android CI builds
+
+The Android Build workflow runs on pushes to `master` or manually from the Actions tab. Add these repository Actions secrets to enable signed APK builds:
+
+- `UNITY_LICENSE`
+- `ANDROID_KEYSTORE_BASE64` (base64-encoded release keystore)
+- `ANDROID_KEYSTORE_PASS`
+- `ANDROID_KEYALIAS_NAME`
+- `ANDROID_KEYALIAS_PASS`
+
+The signed APK is uploaded as the `create-your-droid-android-apk` workflow artifact.
 
 ## Licenses
 

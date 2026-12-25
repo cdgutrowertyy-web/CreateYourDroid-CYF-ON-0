@@ -68,6 +68,9 @@ sysinfo.txt
 /.vscode/*
 /.bin/*
 /.github
+!/.github/
+!/.github/workflows/
+!/.github/workflows/android-build.yml
 
 # GIMP project files
 *.xcf
