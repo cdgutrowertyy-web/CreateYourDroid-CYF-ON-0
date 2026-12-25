@@ -53,15 +53,9 @@ Steps :
 
 ## Android CI builds
 
-The Android Build workflow runs on pushes to `master` or manually from the Actions tab. Add these repository Actions secrets to enable signed APK builds:
+The Android Build workflow runs on pushes to `master` or manually from the Actions tab. It downloads the upstream `CYDRelease.apk`, recompiles the runtime C# sources, and uploads a debug-signed APK as the `create-your-droid-android-apk` artifact. No Unity license or signing secrets are required.
 
-- `UNITY_LICENSE`
-- `ANDROID_KEYSTORE_BASE64` (base64-encoded release keystore)
-- `ANDROID_KEYSTORE_PASS`
-- `ANDROID_KEYALIAS_NAME`
-- `ANDROID_KEYALIAS_PASS`
-
-The signed APK is uploaded as the `create-your-droid-android-apk` workflow artifact.
+The generated debug signature is for testing only. Android will not accept it as an update to an installation signed with the upstream release key.
 
 ## Licenses
 
