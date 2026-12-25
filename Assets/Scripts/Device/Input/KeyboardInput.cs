@@ -20,10 +20,20 @@ public class KeyboardInput : UndertaleInput {
     public override ButtonState Key(string Key) { return stateFor((KeyCode)System.Enum.Parse(typeof(KeyCode), Key)); }
 
     private ButtonState stateFor(KeyCode c) {
-        if (Input.GetKeyDown(c))    return ButtonState.PRESSED;
-        else if (Input.GetKeyUp(c)) return ButtonState.RELEASED;
-        else if (Input.GetKey(c))   return ButtonState.HELD;
-        else                        return ButtonState.NONE;
+        ButtonState keyboardState;
+        if (Input.GetKeyDown(c))    keyboardState = ButtonState.PRESSED;
+        else if (Input.GetKeyUp(c)) keyboardState = ButtonState.RELEASED;
+        else if (Input.GetKey(c))   keyboardState = ButtonState.HELD;
+        else                        keyboardState = ButtonState.NONE;
+
+        ButtonState touchState = TouchInputOverlay.GetButtonState(c);
+        if (keyboardState == ButtonState.PRESSED || touchState == ButtonState.PRESSED)
+            return ButtonState.PRESSED;
+        if (keyboardState == ButtonState.HELD || touchState == ButtonState.HELD)
+            return ButtonState.HELD;
+        if (keyboardState == ButtonState.RELEASED || touchState == ButtonState.RELEASED)
+            return ButtonState.RELEASED;
+        return ButtonState.NONE;
     }
 
     private ButtonState stateFor(params KeyCode[] keys) {

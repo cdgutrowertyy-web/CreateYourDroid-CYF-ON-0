@@ -443,37 +443,39 @@ public class SelectOMatic : MonoBehaviour {
         if (!GameObject.Find("ScrollWin")) {
             if (animationDone) {
                 //scroll left
-                if (Input.GetKeyDown(KeyCode.LeftArrow))
+                if (GlobalControls.input.Left == UndertaleInput.ButtonState.PRESSED)
                     ScrollMods(-1);
                 //scroll right
-                else if (Input.GetKeyDown(KeyCode.RightArrow))
+                else if (GlobalControls.input.Right == UndertaleInput.ButtonState.PRESSED)
                     ScrollMods(1);
                 //open the mod list
-                else if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.C)) {
+                else if (GlobalControls.input.Up == UndertaleInput.ButtonState.PRESSED
+                      || GlobalControls.input.Menu == UndertaleInput.ButtonState.PRESSED) {
                     modFolderMiniMenu();
                     encounterBox.transform.Find("ScrollCutoff/Content").GetChild(selectedItem).GetComponent<MenuButton>().StartAnimation(1);
                 // Open the encounter list or start the encounter (if there is only one encounter)
-                } else if (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Return))
+                } else if (GlobalControls.input.Confirm == UndertaleInput.ButtonState.PRESSED)
                     GameObject.Find("ModBackground").GetComponent<Button>().onClick.Invoke();
                     //encounterBox.transform.Find("ScrollCutoff/Content").GetChild(selectedItem).GetComponent<MenuButton>().StartAnimation(1);
             }
 
             // Return to the Disclaimer screen
-            if (Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift))
+            if (GlobalControls.input.Cancel == UndertaleInput.ButtonState.PRESSED)
                 GameObject.Find("BtnExit").GetComponent<Button>().onClick.Invoke();
         // Encounter or Mod List controls:
         } else {
-            if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.DownArrow)) {
+            if (GlobalControls.input.Up == UndertaleInput.ButtonState.PRESSED
+             || GlobalControls.input.Down == UndertaleInput.ButtonState.PRESSED) {
                 GameObject content = encounterBox.transform.Find("ScrollCutoff/Content").gameObject;
 
                 // Store previous value of selectedItem
                 int previousSelectedItem = selectedItem;
 
                 //move up
-                if (Input.GetKeyDown(KeyCode.UpArrow))
+                if (GlobalControls.input.Up == UndertaleInput.ButtonState.PRESSED)
                     selectedItem -= 1;
                 //move down
-                else if (Input.GetKeyDown(KeyCode.DownArrow))
+                else if (GlobalControls.input.Down == UndertaleInput.ButtonState.PRESSED)
                     selectedItem += 1;
 
                 // Keep the selector in-bounds!
@@ -509,10 +511,10 @@ public class SelectOMatic : MonoBehaviour {
             }
 
             // Exit
-            if (Input.GetKeyDown(KeyCode.X) || Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift))
+            if (GlobalControls.input.Cancel == UndertaleInput.ButtonState.PRESSED)
                 GameObject.Find("ModBackground").GetComponent<Button>().onClick.Invoke();
             // Select the mod or encounter
-            else if (Input.GetKeyDown(KeyCode.Z) || Input.GetKeyDown(KeyCode.Return))
+            else if (GlobalControls.input.Confirm == UndertaleInput.ButtonState.PRESSED)
                 encounterBox.transform.Find("ScrollCutoff/Content").GetChild(selectedItem).gameObject.GetComponent<Button>().onClick.Invoke();
         }
     }
