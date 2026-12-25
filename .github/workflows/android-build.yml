@@ -29,7 +29,7 @@ jobs:
           set -euo pipefail
           managed_dir=apk-work/assets/bin/Data/Managed
           mkdir -p apk-work
-          unzip -q upstream/CYDRelease.apk 'assets/bin/Data/Managed/*.dll' -d apk-work
+          unzip -oq upstream/CYDRelease.apk 'assets/bin/Data/Managed/*.dll' -d apk-work
           test -f "$managed_dir/Assembly-CSharp.dll"
 
           mapfile -d '' scripts < <(find Assets/Scripts -type f -name '*.cs' -print0)
@@ -43,7 +43,23 @@ jobs:
 
           test "${#scripts[@]}" -gt 0
           test "${#references[@]}" -gt 0
-          mcs -noconfig -nostdlib -target:library -langversion:latest \
+
+          if command -v mcs >/dev/null 2>&1; then
+            compiler=(mcs)
+          elif command -v dotnet >/dev/null 2>&1; then
+            sdk_base="$(dotnet --info | awk '/Base Path:/ {print $3; exit}')"
+            compiler_dll="${sdk_base%/}/Roslyn/bincore/csc.dll"
+            if [[ ! -f "$compiler_dll" ]]; then
+              echo "Could not find Roslyn compiler at $compiler_dll" >&2
+              exit 1
+            fi
+            compiler=(dotnet "$compiler_dll")
+          else
+            echo "No C# compiler found (expected mcs or dotnet SDK)." >&2
+            exit 127
+          fi
+
+          "${compiler[@]}" -noconfig -nostdlib -target:library -langversion:latest \
             -define:UNITY_ANDROID \
             -out:"$RUNNER_TEMP/Assembly-CSharp.dll" \
             "${references[@]}" "${scripts[@]}" "${tiled_scripts[@]}"
