@@ -265,6 +265,10 @@ public class PlayerOverworld : MonoBehaviour {
         if (!PlayerNoMove) {
             horizontal = (int)(Input.GetAxisRaw("Horizontal"));
             vertical = (int)(Input.GetAxisRaw("Vertical"));
+            if (TouchInputOverlay.Horizontal != 0)
+                horizontal = TouchInputOverlay.Horizontal;
+            if (TouchInputOverlay.Vertical != 0)
+                vertical = TouchInputOverlay.Vertical;
             //Just some animations switches
             if (animator.movementDirection == 0) {
                 if (GlobalControls.input.Up > 0)         currentDirection = 8;
