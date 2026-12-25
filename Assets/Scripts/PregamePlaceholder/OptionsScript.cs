@@ -45,7 +45,7 @@ public class OptionsScript : MonoBehaviour {
         // clear Save
         GameObject.Find("ClearSave").GetComponent<Button>().onClick.AddListener(() => {
             if (SaveCooldown > 0) {
-                File.Delete(Application.persistentDataPath + "/save.gd");
+                File.Delete(FileLoader.StorageRootPath + "/save.gd");
                 SaveCooldown = 60 * 2;
                 GameObject.Find("ClearSave").GetComponentInChildren<Text>().text = !GlobalControls.crate ? "Save wiped!" : "RIP";
             } else {
@@ -159,10 +159,10 @@ public class OptionsScript : MonoBehaviour {
                          + "This is the save file used for CYF's Overworld.\n\n"
                          + "Your save file is located at:\n\n";
                 if (!GlobalControls.crate)
-                    // return response + Application.persistentDataPath + "/save.gd</size></b>";
-                    return response + "<b><size='14'>" + Application.persistentDataPath + "/save.gd</size></b>";
+                    // return response + FileLoader.StorageRootPath + "/save.gd</size></b>";
+                    return response + "<b><size='14'>" + FileLoader.StorageRootPath + "/save.gd</size></b>";
                 else
-                    return Temmify.Convert(response) + "<b><size='14'>" + Application.persistentDataPath + "/save.gd</size></b>";
+                    return Temmify.Convert(response) + "<b><size='14'>" + FileLoader.StorageRootPath + "/save.gd</size></b>";
             case "Safe":
                 response = "Toggles safe mode.\n\n"
                          + "This does nothing on its own, but mod authors can detect if you have this enabled, and use it to filter unsafe content, such as blood, gore, and swear words.";

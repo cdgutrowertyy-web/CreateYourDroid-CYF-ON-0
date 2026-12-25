@@ -168,7 +168,7 @@ public class GlobalControls : MonoBehaviour {
                 StartCoroutine(PlayerOverworld.LaunchMenu());
         //Wipe save and close CYF in the Error scene if save failed to load
         } else if (sceneName == "Error" && allowWipeSave && Input.GetKeyDown(KeyCode.R)) {
-            System.IO.File.Delete(Application.persistentDataPath + "/save.gd");
+            System.IO.File.Delete(FileLoader.StorageRootPath + "/save.gd");
             Application.Quit();
         }
 
