@@ -10,42 +10,111 @@ permissions:
 
 jobs:
   build:
-    name: Build signed Android APK
+    name: Rebuild and sign Android APK
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Verify release signing secrets
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
-          ANDROID_KEYALIAS_NAME: ${{ secrets.ANDROID_KEYALIAS_NAME }}
-          ANDROID_KEYALIAS_PASS: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+      - name: Install APK and C# build tools
         run: |
-          test -n "$ANDROID_KEYSTORE_BASE64" || { echo "Missing ANDROID_KEYSTORE_BASE64"; exit 1; }
-          test -n "$ANDROID_KEYSTORE_PASS" || { echo "Missing ANDROID_KEYSTORE_PASS"; exit 1; }
-          test -n "$ANDROID_KEYALIAS_NAME" || { echo "Missing ANDROID_KEYALIAS_NAME"; exit 1; }
-          test -n "$ANDROID_KEYALIAS_PASS" || { echo "Missing ANDROID_KEYALIAS_PASS"; exit 1; }
+          sudo apt-get update
+          sudo apt-get install --no-install-recommends -y apktool mono-mcs
 
-      - name: Build Android APK
-        uses: game-ci/unity-builder@v4
+      - name: Download upstream APK
         env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-        with:
-          targetPlatform: Android
-          unityVersion: 2018.4.15f1
-          buildsPath: build
-          androidExportType: androidPackage
-          androidKeystoreName: release.keystore
-          androidKeystoreBase64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          androidKeystorePass: ${{ secrets.ANDROID_KEYSTORE_PASS }}
-          androidKeyaliasName: ${{ secrets.ANDROID_KEYALIAS_NAME }}
-          androidKeyaliasPass: ${{ secrets.ANDROID_KEYALIAS_PASS }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p upstream
+          gh release download --repo LavaStudios/CreateYourDroid \
+            --pattern CYDRelease.apk --dir upstream
+
+      - name: Decode APK
+        run: apktool d --force --no-src upstream/CYDRelease.apk -o decoded
+
+      - name: Compile runtime scripts
+        run: |
+          set -euo pipefail
+          managed_dir=decoded/assets/bin/Data/Managed
+          test -f "$managed_dir/Assembly-CSharp.dll"
+
+          mapfile -d '' scripts < <(find Assets/Scripts -type f -name '*.cs' -print0)
+          mapfile -d '' tiled_scripts < <(find Assets/Tiled2Unity/Scripts/Runtime -type f -name '*.cs' -print0)
+          references=()
+          while IFS= read -r -d '' reference; do
+            if [[ "$(basename "$reference")" != "Assembly-CSharp.dll" ]]; then
+              references+=("-r:$reference")
+            fi
+          done < <(find "$managed_dir" -maxdepth 1 -type f -name '*.dll' -print0)
+
+          test "${#scripts[@]}" -gt 0
+          test "${#references[@]}" -gt 0
+          mcs -noconfig -nostdlib -target:library -langversion:latest \
+            -define:UNITY_ANDROID \
+            -out:"$RUNNER_TEMP/Assembly-CSharp.dll" \
+            "${references[@]}" "${scripts[@]}" "${tiled_scripts[@]}"
+
+          install -m 644 "$RUNNER_TEMP/Assembly-CSharp.dll" "$managed_dir/Assembly-CSharp.dll"
+          rm -f "$managed_dir/Assembly-CSharp.dll.mdb"
+
+      - name: Add shared-storage permissions
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+
+          manifest_path = "decoded/AndroidManifest.xml"
+          android_ns = "http://schemas.android.com/apk/res/android"
+          ET.register_namespace("android", android_ns)
+          tree = ET.parse(manifest_path)
+          root = tree.getroot()
+          name_attribute = f"{{{android_ns}}}name"
+
+          for permission in (
+              "android.permission.READ_EXTERNAL_STORAGE",
+              "android.permission.WRITE_EXTERNAL_STORAGE",
+          ):
+              if not any(
+                  element.tag == "uses-permission"
+                  and element.get(name_attribute) == permission
+                  for element in root
+              ):
+                  element = ET.Element("uses-permission")
+                  element.set(name_attribute, permission)
+                  root.insert(0, element)
+
+          application = root.find("application")
+          if application is None:
+              raise RuntimeError("AndroidManifest.xml has no application element")
+          application.set(f"{{{android_ns}}}requestLegacyExternalStorage", "true")
+          tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
+          PY
+
+      - name: Repack and sign APK
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          apktool b decoded -o dist/CYDRelease-unsigned.apk
+
+          sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          build_tools="$(find "$sdk_root/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$build_tools/zipalign"
+          test -x "$build_tools/apksigner"
+
+          key="$RUNNER_TEMP/cyf-debug.keystore"
+          keytool -genkeypair -noprompt -keystore "$key" -storepass android \
+            -keypass android -alias androiddebugkey -keyalg RSA -keysize 2048 \
+            -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+          "$build_tools/zipalign" -f -p 4 dist/CYDRelease-unsigned.apk dist/CYDRelease-aligned.apk
+          "$build_tools/apksigner" sign --ks "$key" --ks-key-alias androiddebugkey \
+            --ks-pass pass:android --key-pass pass:android \
+            --out dist/CYDRelease-debug-signed.apk dist/CYDRelease-aligned.apk
+          "$build_tools/apksigner" verify --verbose dist/CYDRelease-debug-signed.apk
+          "$build_tools/zipalign" -c -v 4 dist/CYDRelease-debug-signed.apk
 
       - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
           name: create-your-droid-android-apk
-          path: build/**/*.apk
+          path: dist/CYDRelease-debug-signed.apk
           if-no-files-found: error
