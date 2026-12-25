@@ -43,9 +43,9 @@ Steps :
 
 - Download the "Default" and "Mods" folders
 
-- now go to the root of internal storage and create a "CYF" folder
+- now go to the "Download" folder in internal storage and create a "CYF" folder
 
-- Copy folders "Default" and "Mods" inside "internal storage/CYF"
+- Copy folders "Default" and "Mods" inside "internal storage/Download/CYF"
 
 - Open the game
 
