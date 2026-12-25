@@ -16,11 +16,6 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install C# build tools
-        run: |
-          sudo apt-get update
-          sudo apt-get install --no-install-recommends -y mono-mcs zip
-
       - name: Download upstream APK
         env:
           GH_TOKEN: ${{ github.token }}
