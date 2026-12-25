@@ -16,10 +16,10 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Install APK and C# build tools
+      - name: Install C# build tools
         run: |
           sudo apt-get update
-          sudo apt-get install --no-install-recommends -y apktool mono-mcs
+          sudo apt-get install --no-install-recommends -y mono-mcs zip
 
       - name: Download upstream APK
         env:
@@ -29,13 +29,12 @@ jobs:
           gh release download --repo LavaStudios/CreateYourDroid \
             --pattern CYDRelease.apk --dir upstream
 
-      - name: Decode APK
-        run: apktool d --force --no-src upstream/CYDRelease.apk -o decoded
-
       - name: Compile runtime scripts
         run: |
           set -euo pipefail
-          managed_dir=decoded/assets/bin/Data/Managed
+          managed_dir=apk-work/assets/bin/Data/Managed
+          mkdir -p apk-work
+          unzip -q upstream/CYDRelease.apk 'assets/bin/Data/Managed/*.dll' -d apk-work
           test -f "$managed_dir/Assembly-CSharp.dll"
 
           mapfile -d '' scripts < <(find Assets/Scripts -type f -name '*.cs' -print0)
@@ -55,45 +54,26 @@ jobs:
             "${references[@]}" "${scripts[@]}" "${tiled_scripts[@]}"
 
           install -m 644 "$RUNNER_TEMP/Assembly-CSharp.dll" "$managed_dir/Assembly-CSharp.dll"
-          rm -f "$managed_dir/Assembly-CSharp.dll.mdb"
 
-      - name: Add shared-storage permissions
-        run: |
-          python3 - <<'PY'
-          import xml.etree.ElementTree as ET
-
-          manifest_path = "decoded/AndroidManifest.xml"
-          android_ns = "http://schemas.android.com/apk/res/android"
-          ET.register_namespace("android", android_ns)
-          tree = ET.parse(manifest_path)
-          root = tree.getroot()
-          name_attribute = f"{{{android_ns}}}name"
-
-          for permission in (
-              "android.permission.READ_EXTERNAL_STORAGE",
-              "android.permission.WRITE_EXTERNAL_STORAGE",
-          ):
-              if not any(
-                  element.tag == "uses-permission"
-                  and element.get(name_attribute) == permission
-                  for element in root
-              ):
-                  element = ET.Element("uses-permission")
-                  element.set(name_attribute, permission)
-                  root.insert(0, element)
-
-          application = root.find("application")
-          if application is None:
-              raise RuntimeError("AndroidManifest.xml has no application element")
-          application.set(f"{{{android_ns}}}requestLegacyExternalStorage", "true")
-          tree.write(manifest_path, encoding="utf-8", xml_declaration=True)
-          PY
-
-      - name: Repack and sign APK
+      - name: Replace assembly and sign APK
         run: |
           set -euo pipefail
           mkdir -p dist
-          apktool b decoded -o dist/CYDRelease-unsigned.apk
+          cp upstream/CYDRelease.apk dist/CYDRelease-unsigned.apk
+
+          mapfile -t signature_files < <(
+            unzip -Z1 dist/CYDRelease-unsigned.apk |
+              grep -Ei '^META-INF/[^/]+\.(RSA|DSA|EC|SF)$|^META-INF/MANIFEST\.MF$' || true
+          )
+          test "${#signature_files[@]}" -gt 0
+          zip -q -d dist/CYDRelease-unsigned.apk "${signature_files[@]}"
+          (
+            cd apk-work
+            zip -q -u ../dist/CYDRelease-unsigned.apk \
+              assets/bin/Data/Managed/Assembly-CSharp.dll
+          )
+          test "$(unzip -p dist/CYDRelease-unsigned.apk assets/bin/Data/Managed/Assembly-CSharp.dll | sha256sum | cut -d ' ' -f 1)" = \
+            "$(sha256sum "$RUNNER_TEMP/Assembly-CSharp.dll" | cut -d ' ' -f 1)"
 
           sdk_root="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           build_tools="$(find "$sdk_root/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
